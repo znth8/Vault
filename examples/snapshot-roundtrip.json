@@ -3,6 +3,6 @@
   "task_id": "vault-snapshot-demo",
   "task_type": "snapshot_roundtrip",
   "inputs": {
-    "path": "examples/sample.txt"
+    "path": "examples/sample-data.txt"
   }
 }
