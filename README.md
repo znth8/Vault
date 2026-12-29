@@ -36,4 +36,4 @@ The local engine, offline tests, and example task are implemented on the working
 
 ## Storage experiment
 
-`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or a KIT transfer.
+`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or an external transfer.
