@@ -30,4 +30,19 @@ class EngineTests(unittest.TestCase):
             run_task(task,root)
             with self.assertRaises(FileExistsError): run_task(task,root)
 
+class SnapshotTests(unittest.TestCase):
+    def test_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"sample.txt").write_bytes(b"synthetic backup")
+            result=tasks.snapshot_roundtrip({"path":"sample.txt"},root)
+            self.assertTrue(result["restore_verified"])
+            self.assertEqual(result["source_sha256"],result["restored_sha256"])
+            self.assertFalse(result["production_backup"])
+    def test_rejects_large_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"large").write_bytes(b"x"*1_000_001)
+            with self.assertRaises(ValueError): tasks.snapshot_roundtrip({"path":"large"},root)
+
 if __name__=="__main__": unittest.main()
