@@ -1,0 +1,18 @@
+# Repository-local engine
+
+Vault now has a bounded Python 3.11+ local task engine under `zenith_engine/`. It is a generic execution shell with a Vault-specific adapter, not a credential vault or a production security service.
+
+## Supported tasks
+- `digest`: SHA-256 and size of one regular file inside the workspace.
+- `inventory`: bounded inventory (maximum 2,000 files) of a local directory.
+
+## Run
+```bash
+python -m zenith_engine.engine --task examples/digest-task.json
+python -m unittest discover -s tests -v
+```
+
+Task envelopes are versioned JSON. Outputs are written once under `artifacts/runs/`; duplicate task IDs fail closed. Symlinks and paths outside the workspace are rejected.
+
+## Boundaries
+No shell execution, network access, remote intake, cross-repository dispatch, credentials, shared compute, or paid services. Only public/synthetic research data. This repository contains no private ecosystem map. KIT transfer remains a separate, unconnected workflow.
