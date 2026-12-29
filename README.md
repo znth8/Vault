@@ -33,3 +33,7 @@ The engine has no shell execution, network access, remote task intake, cross-rep
 ## Status
 
 The local engine, offline tests, and example task are implemented on the working branch. CI tests and sample task execution passed on the tested commit. External archive integration and production operation are NOT IMPLEMENTED / NOT TESTED. No production deployment, paid services, or security/permission changes are included.
+
+## Storage experiment
+
+`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or a KIT transfer.
