@@ -20,3 +20,5 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run example task
         run: python -m zenith_engine.engine --task examples/digest-task.json
+      - name: Verify synthetic backup restore
+        run: python -m zenith_engine.engine --task examples/snapshot-roundtrip.json
