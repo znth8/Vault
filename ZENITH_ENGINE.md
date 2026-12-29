@@ -15,4 +15,4 @@ python -m unittest discover -s tests -v
 Task envelopes are versioned JSON. Outputs are written once under `artifacts/runs/`; duplicate task IDs fail closed. Symlinks and paths outside the workspace are rejected.
 
 ## Boundaries
-No shell execution, network access, remote intake, cross-repository dispatch, credentials, shared compute, or paid services. Only public/synthetic research data. This repository contains no private ecosystem map. KIT transfer remains a separate, unconnected workflow.
+No shell execution, network access, remote intake, cross-repository dispatch, credentials, shared compute, or paid services. Only public/synthetic research data. This document covers only the local engine; private architecture maps and internal routing data are excluded. KIT transfer remains a separate, unconnected workflow.
