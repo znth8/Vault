@@ -17,10 +17,10 @@ class VaultResearchTests(unittest.TestCase):
             nested.mkdir()
             (nested / "observations.json").write_text('{"n": 3}\n', encoding="utf-8")
             result = build_snapshot(source, base / "package", snapshot_id="test-snapshot")
-            verified = verify_snapshot(result["archive"], result["manifest"])
+            verified = verify_snapshot(result["archive_path"], result["manifest_path"])
             self.assertTrue(verified["verified"])
             self.assertEqual(verified["file_count"], 2)
-            restored = restore_snapshot(result["archive"], result["manifest"], base / "restored")
+            restored = restore_snapshot(result["archive_path"], result["manifest_path"], base / "restored")
             self.assertTrue(restored["restored"])
             self.assertEqual((base / "restored" / "notes.txt").read_text(), "research notes\n")
 
@@ -57,9 +57,9 @@ class VaultResearchTests(unittest.TestCase):
             source.mkdir()
             (source / "notes.txt").write_text("original")
             result = build_snapshot(source, base / "package", snapshot_id="snap")
-            Path(result["archive"]).write_bytes(b"tampered")
+            Path(result["archive_path"]).write_bytes(b"tampered")
             with self.assertRaises(VaultError):
-                verify_snapshot(result["archive"], result["manifest"])
+                verify_snapshot(result["archive_path"], result["manifest_path"])
 
     def test_path_traversal_is_rejected(self):
         from vault_research.engine import _safe_name
