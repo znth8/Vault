@@ -116,6 +116,78 @@ class VaultResearchTests(unittest.TestCase):
             with self.assertRaisesRegex(VaultError, "snapshot_manifest_file_size_invalid"):
                 verify_snapshot(output, sidecar_path)
 
+    def test_restore_rejects_tampered_archive_before_creating_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("trusted")
+            result = build_snapshot(source, base / "package", snapshot_id="tamper")
+            Path(result["archive_path"]).write_bytes(b"tampered")
+            destination = base / "restored"
+            with self.assertRaises(VaultError):
+                restore_snapshot(result["archive_path"], result["manifest_path"], destination)
+            self.assertFalse(destination.exists())
+
+    def test_restore_never_overwrites_an_existing_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("trusted")
+            result = build_snapshot(source, base / "package", snapshot_id="no-overwrite")
+            destination = base / "existing"
+            destination.mkdir()
+            sentinel = destination / "keep.txt"
+            sentinel.write_text("do not replace")
+            with self.assertRaises(FileExistsError):
+                restore_snapshot(result["archive_path"], result["manifest_path"], destination)
+            self.assertEqual(sentinel.read_text(), "do not replace")
+
+    def test_reserved_embedded_manifest_name_is_rejected_in_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "SNAPSHOT_MANIFEST.json").write_text("{}")
+            output = base / "package"
+            with self.assertRaisesRegex(VaultError, "reserved_snapshot_path"):
+                build_snapshot(source, output, snapshot_id="reserved")
+            self.assertFalse(output.exists())
+
+    def test_verifier_rejects_archive_path_traversal(self):
+        from hashlib import sha256
+        from zipfile import ZIP_DEFLATED, ZipFile
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            archive_path = base / "unsafe.zip"
+            manifest_bytes = json.dumps({
+                "schema_version": "1.0",
+                "snapshot_id": "unsafe",
+                "file_count": 1,
+                "total_bytes": 4,
+                "files": [{
+                    "path": "safe.txt",
+                    "bytes": 4,
+                    "sha256": sha256(b"safe").hexdigest(),
+                }],
+            }, sort_keys=True).encode() + b"\\n"
+            with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
+                archive.writestr("../outside.txt", b"evil")
+                archive.writestr("SNAPSHOT_MANIFEST.json", manifest_bytes)
+            sidecar_path = base / "unsafe.manifest.json"
+            sidecar_path.write_text(json.dumps({
+                "schema_version": "1.0",
+                "snapshot_id": "unsafe",
+                "archive": archive_path.name,
+                "archive_sha256": sha256(archive_path.read_bytes()).hexdigest(),
+                "manifest_sha256": sha256(manifest_bytes).hexdigest(),
+                "file_count": 1,
+                "total_bytes": 4,
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "unsafe_snapshot_path"):
+                verify_snapshot(archive_path, sidecar_path)
+
 
 if __name__ == "__main__":
     unittest.main()
