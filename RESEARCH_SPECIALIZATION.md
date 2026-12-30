@@ -36,3 +36,8 @@ Tasks outside Vault's methods should be routed or split, never silently discarde
 
 ## Quality bar
 Storage research should state workload assumptions, datasets, environment, durability and threat assumptions, test procedures, failure scenarios, measurements, recovery results, limitations, and repeatable commands. Protect sensitive datasets and never publish secrets or private user data.
+
+
+## Specialist boundary — Relation Toolkit
+
+Vault owns the data lifecycle and physical/logical preservation layer: storage, filesystems, archives, integrity, durability, backup, recovery, and restore testing. Relation Toolkit owns knowledge representation: knowledge graphs, ontologies, semantic relationships, citation/evidence graphs, and research provenance models. Vault may preserve metadata and manifests as archival records, but it does not own semantic graph modelling or infer the meaning or truth of relationships in a dataset.
