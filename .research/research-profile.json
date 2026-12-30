@@ -16,7 +16,7 @@
     "privacy_preserving_storage_research",
     "replication_and_consistency",
     "durability_and_recovery_testing",
-    "research_data_management"
+    "archival_research_data_management"
   ],
   "subject_coverage": [
     "Databases, filesystems, object storage, and storage architectures",
