@@ -49,5 +49,26 @@
     "never_silently_drop": true
   },
   "ecosystem_archive": "KIT",
-  "status": "routing_profile_candidate_not_yet_connected_to_factory"
+  "status": "routing_profile_candidate_not_yet_connected_to_factory",
+  "ownership_contract": {
+    "owns": [
+      "storage systems, databases, filesystems and object-storage architectures",
+      "digital preservation, archival systems, retention and research-data lifecycle",
+      "backup, restore, disaster recovery, replication and consistency",
+      "file/data integrity, corruption detection, durability and recovery validation"
+    ],
+    "does_not_own": [
+      "knowledge graph, ontology, taxonomy and semantic relationship modelling",
+      "literature discovery, evidence synthesis and assessment of research claims",
+      "scientific experiments, statistical research or prototype design outside storage",
+      "general software build/runtime automation and multimedia signal processing"
+    ],
+    "collaboration_rule": "Vault preserves and verifies data bytes and storage lifecycle. Relation Toolkit models the meaning and relationships of metadata and evidence. A checksum does not establish semantic truth, and a valid graph does not establish durable storage."
+  },
+  "shared_capabilities": [
+    "artifact_creation_and_packaging",
+    "sha256_integrity_manifest_generation",
+    "source_and_method_provenance",
+    "reproducible_quality_evidence"
+  ]
 }
