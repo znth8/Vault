@@ -139,7 +139,7 @@ def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_
     }
     sidecar_path = output / (snapshot_id + ".manifest.json")
     sidecar_path.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return {"archive": str(archive_path), "manifest": str(sidecar_path), **sidecar}
+    return {"archive_path": str(archive_path), "manifest_path": str(sidecar_path), **sidecar}
 
 
 def verify_snapshot(archive_path: str | Path, sidecar_path: str | Path) -> dict:
