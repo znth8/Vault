@@ -41,3 +41,8 @@ Storage research should state workload assumptions, datasets, environment, durab
 ## Specialist boundary — Relation Toolkit
 
 Vault owns the data lifecycle and physical/logical preservation layer: storage, filesystems, archives, integrity, durability, backup, recovery, and restore testing. Relation Toolkit owns knowledge representation: knowledge graphs, ontologies, semantic relationships, citation/evidence graphs, and research provenance models. Vault may preserve metadata and manifests as archival records, but it does not own semantic graph modelling or infer the meaning or truth of relationships in a dataset.
+
+
+## Shared artifact-production rule
+
+Artifact production, packaging, manifest generation, and integrity verification are cross-cutting delivery capabilities—not exclusive research specialties. This repository may produce complete artifacts for work it owns, and other specialist repositories may package their own results. Artifact format alone never changes primary research-domain ownership. External delivery or archival is a separate destination-owned process and is not considered operational until independently verified.
