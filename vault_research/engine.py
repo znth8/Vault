@@ -62,10 +62,26 @@ def _read_zip_entry(archive: ZipFile, info: ZipInfo, limit: int) -> bytes:
 
 
 def _safe_name(name: str) -> str:
-    if not isinstance(name, str) or not name or "\\" in name or name.startswith("/"):
+    if (
+        not isinstance(name, str)
+        or not name
+        or "\\" in name
+        or "\x00" in name
+        or name.startswith("/")
+        or re.match(r"^[A-Za-z]:", name)
+    ):
         raise VaultError("unsafe_snapshot_path")
     path = PurePosixPath(name)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        raise VaultError("unsafe_snapshot_path")
+    # Keep archives portable and prevent Windows drive/alternate-stream/device paths.
+    reserved_devices = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+    if any(
+        ":" in part
+        or part.endswith((" ", "."))
+        or part.split(".", 1)[0].upper() in reserved_devices
+        for part in path.parts
+    ):
         raise VaultError("unsafe_snapshot_path")
     normalized = path.as_posix()
     if normalized == "SNAPSHOT_MANIFEST.json":
@@ -297,21 +313,31 @@ def verify_snapshot(archive_path: str | Path, sidecar_path: str | Path) -> dict:
 def restore_snapshot(archive_path: str | Path, sidecar_path: str | Path, destination: str | Path) -> dict:
     """Restore to a new empty destination only after full verification."""
     verification = verify_snapshot(archive_path, sidecar_path)
+    archive_file = Path(archive_path)
     target = Path(destination)
     if target.exists() or target.is_symlink():
         raise FileExistsError("restore_destination_must_not_exist")
-    target.mkdir(parents=True, exist_ok=False)
     try:
-        with ZipFile(archive_path, "r") as zf:
-            for name in zf.namelist():
-                if name == "SNAPSHOT_MANIFEST.json":
-                    continue
-                safe = _safe_name(name)
-                destination_file = target.joinpath(*PurePosixPath(safe).parts)
-                destination_file.parent.mkdir(parents=True, exist_ok=True)
-                if destination_file.exists() or destination_file.is_symlink():
-                    raise VaultError("restore_path_collision")
-                destination_file.write_bytes(zf.read(name))
+        # Hash and extract through the same open file handle. This prevents an archive
+        # path swap between verification and extraction from bypassing the digest check.
+        with archive_file.open("rb") as stream:
+            digest = sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+            if digest.hexdigest() != verification["archive_sha256"]:
+                raise VaultError("archive_digest_mismatch_during_restore")
+            stream.seek(0)
+            with ZipFile(stream, "r") as zf:
+                target.mkdir(parents=True, exist_ok=False)
+                for name in zf.namelist():
+                    if name == "SNAPSHOT_MANIFEST.json":
+                        continue
+                    safe = _safe_name(name)
+                    destination_file = target.joinpath(*PurePosixPath(safe).parts)
+                    destination_file.parent.mkdir(parents=True, exist_ok=True)
+                    if destination_file.exists() or destination_file.is_symlink():
+                        raise VaultError("restore_path_collision")
+                    destination_file.write_bytes(zf.read(name))
     except Exception:
         # Do not recursively remove partially restored data automatically.
         raise
