@@ -1,7 +1,7 @@
 # Vault
 
 
-> Part of the six-repository public research ecosystem. Research topics across disciplines are welcome; this repository contributes through its current strengths: Research into information preservation, storage, integrity, versioning, backup, and recovery. See [Research Charter](RESEARCH_CHARTER.md) for intake, quality, and safety principles.
+Part of the public research ecosystem. Focus: data storage, preservation, integrity, versioning, backup, and recovery. Read [Research Specialization](RESEARCH_SPECIALIZATION.md) for details.
 
 Independent research into data storage, integrity, versioning, backup and recovery technologies.
 
