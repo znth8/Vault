@@ -98,7 +98,7 @@ class VaultResearchTests(unittest.TestCase):
                     "sha256": "0" * 64,
                 }],
             }
-            manifest_bytes = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+            manifest_bytes = (json.dumps(manifest, sort_keys=True) + "\n").encode()
             with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
                 archive.writestr("payload.bin", b"small placeholder")
                 archive.writestr("SNAPSHOT_MANIFEST.json", manifest_bytes)
