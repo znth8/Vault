@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "znth8/Vault",
+  "identity": "specialist_research_repository",
+  "primary_domains": [
+    "data_storage_systems",
+    "database_and_filesystem_research",
+    "digital_preservation",
+    "data_lifecycle_management",
+    "backup_and_disaster_recovery",
+    "data_integrity_and_verification",
+    "archival_systems",
+    "storage_reliability"
+  ],
+  "supporting_methods": [
+    "privacy_preserving_storage_research",
+    "replication_and_consistency",
+    "durability_and_recovery_testing",
+    "research_data_management"
+  ],
+  "subject_coverage": [
+    "Databases, filesystems, object storage, and storage architectures",
+    "Digital preservation, archives, retention, and research-data management",
+    "Backup, restore, disaster recovery, replication, and consistency",
+    "Checksums, integrity verification, corruption detection, and durability",
+    "Privacy-preserving storage methods and storage reliability evaluation"
+  ],
+  "preferred_artifacts": [
+    "Storage and archival prototypes",
+    "Backup/restore and recovery test suites",
+    "Integrity and corruption-detection tools",
+    "Comparative storage benchmarks and technical reports",
+    "Data lifecycle and preservation specifications"
+  ],
+  "intake_behavior": {
+    "accept_all_requests_into_tracking": true,
+    "reject_for_domain_mismatch": false,
+    "out_of_scope_action": [
+      "route",
+      "split",
+      "refer_to_factory",
+      "queue_with_reason"
+    ],
+    "restricted_action": [
+      "safe_replan",
+      "owner_approval_required",
+      "hold_with_reason"
+    ],
+    "never_silently_drop": true
+  },
+  "ecosystem_archive": "KIT",
+  "status": "routing_profile_candidate_not_yet_connected_to_factory"
+}
