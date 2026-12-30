@@ -11,6 +11,6 @@ python -m vault_research restore ./vault-output/study-001.zip ./vault-output/stu
 python -m unittest discover -s tests -v
 ```
 
-The packer records per-file SHA-256 digests, embeds an inventory in the ZIP, and writes a sidecar archive digest. Verification checks the archive, inventory, safe paths and each file. Restore only writes into a destination that does not already exist.
+The packer preflights the source inventory and size bounds before reading files or creating the output directory. Limits are 2,000 files, 50 MiB per file, 200 MiB total source data, and a bounded archive/manifest size. It records per-file SHA-256 digests, embeds an inventory in the ZIP, and writes a sidecar archive digest. Verification hashes the archive incrementally and validates the sidecar, manifest, entry types, inventory, safe paths, declared sizes, and each file digest before restore.
 
-The tool is local and offline. It refuses symlinks, sensitive path names, high-confidence credential patterns, oversized inputs and overwrites. It is a research/backup prototype, not a certified production backup system.
+The tool is local and offline. It refuses symlinks, reserved/unsafe paths, sensitive path names, high-confidence credential patterns, oversized inputs, non-regular archive entries and overwrites. Restore writes only to a destination that does not already exist. This is a research/backup prototype, not a certified production backup system.
