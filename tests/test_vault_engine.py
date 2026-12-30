@@ -171,7 +171,7 @@ class VaultResearchTests(unittest.TestCase):
                     "bytes": 4,
                     "sha256": sha256(b"safe").hexdigest(),
                 }],
-            }, sort_keys=True).encode() + b"\\n"
+            }, sort_keys=True).encode() + b"\n"
             with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
                 archive.writestr("../outside.txt", b"evil")
                 archive.writestr("SNAPSHOT_MANIFEST.json", manifest_bytes)
