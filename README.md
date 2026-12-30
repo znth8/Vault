@@ -5,6 +5,10 @@ Part of the public research ecosystem. Focus: data storage, preservation, integr
 
 Independent research into data storage, integrity, versioning, backup and recovery technologies.
 
+## Current research toolkit
+
+The development branch includes an offline snapshot, integrity-verification, and safe-restore prototype. See [Research Toolkit](RESEARCH_TOOLKIT.md) for usage and limits.
+
 ## Required components
 
 - Lab: public and synthetic data research and reproducible experiments.
@@ -19,4 +23,4 @@ Accept tasks only from the Owner or through a separately authorized task-admissi
 
 ## Status
 
-Mission defined. Lab, build, runner and any external archive integration are not yet implemented or verified. No production deployment, paid services, or security/permission changes without Owner approval.
+Mission and a first offline snapshot/verification toolkit are present on the development branch. The toolkit is a research prototype, not a production-certified backup service. Cross-repository intake and KIT integration are not yet implemented or verified. No production deployment, paid services, or security/permission changes without Owner approval.
