@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "task_id": "vault-sample-digest",
+  "task_type": "digest",
+  "inputs": {
+    "path": "examples/sample-data.txt"
+  }
+}

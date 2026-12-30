@@ -14,6 +14,26 @@ Only generic, public-safe code, documentation, and synthetic examples belong her
 
 Accept tasks only from the Owner or through a separately authorized task-admission process. Keep nonpublic outputs in approved private channels only; verify receipt and digest before cleanup. Reuse identical artifacts; version actual upgrades. Never publish private material if transfer fails.
 
+## Local engine
+
+Vault now includes a bounded Python task engine. See [ZENITH_ENGINE.md](ZENITH_ENGINE.md).
+
+Supported tasks:
+- `digest`: hash one regular file inside the workspace.
+- `inventory`: bounded inventory of a local directory (maximum 2,000 files).
+
+Run:
+```bash
+python -m zenith_engine.engine --task examples/digest-task.json
+python -m unittest discover -s tests -v
+```
+
+The engine has no shell execution, network access, remote task intake, cross-repository dispatch, credentials, shared compute, or paid services. External archive transfer is not connected.
+
 ## Status
 
-Mission defined. Lab, build, runner and any external archive integration are not yet implemented or verified. No production deployment, paid services, or security/permission changes without Owner approval.
+The local engine, offline tests, and example task are implemented on the working branch. CI tests and sample task execution passed on the tested commit. External archive integration and production operation are NOT IMPLEMENTED / NOT TESTED. No production deployment, paid services, or security/permission changes are included.
+
+## Storage experiment
+
+`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or an external transfer.
