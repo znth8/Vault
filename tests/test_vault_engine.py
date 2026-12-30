@@ -66,6 +66,56 @@ class VaultResearchTests(unittest.TestCase):
         with self.assertRaises(VaultError):
             _safe_name("../outside.txt")
 
+    def test_oversized_source_is_rejected_before_output_creation(self):
+        from vault_research.engine import MAX_FILE_BYTES
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            oversized = source / "oversized.bin"
+            with oversized.open("wb") as stream:
+                stream.truncate(MAX_FILE_BYTES + 1)
+            output = base / "package"
+            with self.assertRaisesRegex(VaultError, "snapshot_file_size_limit"):
+                build_snapshot(source, output, snapshot_id="too-large")
+            self.assertFalse(output.exists())
+
+    def test_oversized_manifest_entry_is_rejected_before_payload_read(self):
+        from hashlib import sha256
+        from zipfile import ZIP_DEFLATED, ZipFile
+        from vault_research.engine import MAX_FILE_BYTES
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            output = base / "malicious.zip"
+            manifest = {
+                "schema_version": "1.0",
+                "snapshot_id": "malicious",
+                "file_count": 1,
+                "total_bytes": MAX_FILE_BYTES + 1,
+                "files": [{
+                    "path": "payload.bin",
+                    "bytes": MAX_FILE_BYTES + 1,
+                    "sha256": "0" * 64,
+                }],
+            }
+            manifest_bytes = (json.dumps(manifest, sort_keys=True) + "\\n").encode()
+            with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+                archive.writestr("payload.bin", b"small placeholder")
+                archive.writestr("SNAPSHOT_MANIFEST.json", manifest_bytes)
+            sidecar = {
+                "schema_version": "1.0",
+                "snapshot_id": "malicious",
+                "archive": output.name,
+                "archive_sha256": sha256(output.read_bytes()).hexdigest(),
+                "manifest_sha256": sha256(manifest_bytes).hexdigest(),
+                "file_count": 1,
+                "total_bytes": MAX_FILE_BYTES + 1,
+            }
+            sidecar_path = base / "malicious.manifest.json"
+            sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "snapshot_manifest_file_size_invalid"):
+                verify_snapshot(output, sidecar_path)
+
 
 if __name__ == "__main__":
     unittest.main()
