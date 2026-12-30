@@ -9,11 +9,14 @@ Independent research into data storage, integrity, versioning, backup and recove
 
 The development branch includes an offline snapshot, integrity-verification, and safe-restore prototype. See [Research Toolkit](RESEARCH_TOOLKIT.md) for usage and limits.
 
-## Required components
+## Typical outputs
 
-- Lab: public and synthetic data research and reproducible experiments.
-- Build: package validated research outputs with version and SHA-256 manifests.
-- Runner: execute bounded, authorized research and tests in this repository.
+- Snapshot archives with per-file SHA-256 manifests.
+- Integrity verification and restore drill reports.
+- Storage and retention comparison studies.
+- Research data lifecycle specifications and reproducible recovery tests.
+
+The current offline prototype can be tested with `python -m unittest discover -s tests -v`.
 
 ## Boundaries
 
