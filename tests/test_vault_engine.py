@@ -2,6 +2,7 @@ import json
 import tempfile
 from pathlib import Path
 import unittest
+from unittest import mock
 
 from vault_research.engine import VaultError, build_snapshot, restore_snapshot, verify_snapshot
 
@@ -154,6 +155,33 @@ class VaultResearchTests(unittest.TestCase):
             with self.assertRaisesRegex(VaultError, "reserved_snapshot_path"):
                 build_snapshot(source, output, snapshot_id="reserved")
             self.assertFalse(output.exists())
+
+    def test_windows_drive_and_alternate_stream_paths_are_rejected(self):
+        from vault_research.engine import _safe_name
+        for name in ("C:/Windows/system.ini", "notes.txt:secret", "CON.txt"):
+            with self.subTest(name=name):
+                with self.assertRaises(VaultError):
+                    _safe_name(name)
+
+    def test_restore_detects_archive_replaced_after_initial_verification(self):
+        from vault_research.engine import verify_snapshot as real_verify
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("trusted")
+            result = build_snapshot(source, base / "package", snapshot_id="swap-test")
+            destination = base / "restored"
+
+            def verify_then_replace(archive_path, sidecar_path):
+                verification = real_verify(archive_path, sidecar_path)
+                Path(archive_path).write_bytes(b"replaced after verification")
+                return verification
+
+            with mock.patch("vault_research.engine.verify_snapshot", side_effect=verify_then_replace):
+                with self.assertRaisesRegex(VaultError, "archive_digest_mismatch_during_restore"):
+                    restore_snapshot(result["archive_path"], result["manifest_path"], destination)
+            self.assertFalse(destination.exists())
 
     def test_verifier_rejects_archive_path_traversal(self):
         from hashlib import sha256
