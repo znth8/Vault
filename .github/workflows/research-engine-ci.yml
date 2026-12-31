@@ -1,0 +1,42 @@
+name: Vault Research Engine CI
+on:
+  pull_request:
+    paths:
+      - "vault_research/**"
+      - "tests/**"
+      - "capability.json"
+      - ".github/workflows/research-engine-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "vault_research/**"
+      - "tests/**"
+      - ".github/workflows/research-engine-ci.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Vault tests
+        run: python -m unittest discover -s tests -v
+      - name: Build synthetic snapshot package
+        run: python -m vault_research pack examples/sample-vault-source --output dist/vault-snapshot --snapshot-id vault-synthetic-demo
+      - name: Verify snapshot and restore drill
+        run: |
+          python -m vault_research verify dist/vault-snapshot/vault-synthetic-demo.zip dist/vault-snapshot/vault-synthetic-demo.manifest.json
+          python -m vault_research restore dist/vault-snapshot/vault-synthetic-demo.zip dist/vault-snapshot/vault-synthetic-demo.manifest.json --destination dist/vault-restored
+      - name: Upload verified snapshot package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-snapshot-${{ github.sha }}
+          path: dist/vault-snapshot/
+          if-no-files-found: error
+          retention-days: 7

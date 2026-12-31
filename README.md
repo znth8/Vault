@@ -1,5 +1,7 @@
 # Vault
 
+Part of the public research ecosystem. Focus: data storage, preservation, integrity, versioning, backup, recovery, and research-data lifecycle. Read [Research Specialization](RESEARCH_SPECIALIZATION.md) for details.
+
 Independent research into data storage, integrity, versioning, backup and recovery technologies.
 
 ## Required components
@@ -16,11 +18,12 @@ Accept tasks only from the Owner or through a separately authorized task-admissi
 
 ## Local engine
 
-Vault now includes a bounded Python task engine. See [ZENITH_ENGINE.md](ZENITH_ENGINE.md).
+Vault has a bounded Python task engine. See [ZENITH_ENGINE.md](ZENITH_ENGINE.md).
 
 Supported tasks:
 - `digest`: hash one regular file inside the workspace.
 - `inventory`: bounded inventory of a local directory (maximum 2,000 files).
+- `snapshot_roundtrip`: synthetic in-memory archive/restore integrity exercise; not a production backup.
 
 Run:
 ```bash
@@ -30,10 +33,28 @@ python -m unittest discover -s tests -v
 
 The engine has no shell execution, network access, remote task intake, cross-repository dispatch, credentials, shared compute, or paid services. External archive transfer is not connected.
 
+## Vault research toolkit
+
+The research branch adds an offline snapshot and integrity research engine. It packages a selected folder, records per-file SHA-256 digests, embeds an inventory in a ZIP, verifies the package, and restores to a new destination without overwriting existing data.
+
+```bash
+python -m vault_research pack ./research-data --output ./vault-output --snapshot-id study-001
+python -m vault_research verify ./vault-output/study-001.zip ./vault-output/study-001.manifest.json
+python -m vault_research restore ./vault-output/study-001.zip ./vault-output/study-001.manifest.json --destination ./restored-study
+python -m unittest discover -s tests -v
+```
+
+The tool is local and offline. It refuses symlinks, sensitive path names, high-confidence credential patterns, oversized inputs and overwrites. It is a research/backup prototype, not a certified production backup system.
+
 ## Status
 
-The local engine, offline tests, and example task are implemented on the working branch. CI tests and sample task execution passed on the tested commit. External archive integration and production operation are NOT IMPLEMENTED / NOT TESTED. No production deployment, paid services, or security/permission changes are included.
+The local engine, offline tests, and example task are implemented. External archive integration and production operation are NOT IMPLEMENTED / NOT TESTED. No production deployment, paid services, or security/permission changes are included.
 
 ## Storage experiment
 
-`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or an external transfer.
+`snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or external transfer.
+
+
+## Public capability manifest
+
+See [capability.json](capability.json) for declared local capabilities, evidence status, supported input/output classes, and the repository-local execution boundary. External task intake and cross-repository dispatch are not enabled.

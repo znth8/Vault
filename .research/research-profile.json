@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "znth8/Vault",
+  "identity": "specialist_research_repository",
+  "primary_domains": [
+    "data_storage_systems",
+    "database_and_filesystem_research",
+    "digital_preservation",
+    "data_lifecycle_management",
+    "backup_and_disaster_recovery",
+    "data_integrity_and_verification",
+    "archival_systems",
+    "storage_reliability"
+  ],
+  "supporting_methods": [
+    "privacy_preserving_storage_research",
+    "replication_and_consistency",
+    "durability_and_recovery_testing",
+    "archival_research_data_management"
+  ],
+  "subject_coverage": [
+    "Databases, filesystems, object storage, and storage architectures",
+    "Digital preservation, archives, retention, and research-data management",
+    "Backup, restore, disaster recovery, replication, and consistency",
+    "Checksums, integrity verification, corruption detection, and durability",
+    "Privacy-preserving storage methods and storage reliability evaluation"
+  ],
+  "preferred_artifacts": [
+    "Storage and archival prototypes",
+    "Backup/restore and recovery test suites",
+    "Integrity and corruption-detection tools",
+    "Comparative storage benchmarks and technical reports",
+    "Data lifecycle and preservation specifications"
+  ],
+  "intake_behavior": {
+    "accept_all_requests_into_tracking": true,
+    "reject_for_domain_mismatch": false,
+    "out_of_scope_action": [
+      "route",
+      "split",
+      "refer_to_factory",
+      "queue_with_reason"
+    ],
+    "restricted_action": [
+      "safe_replan",
+      "owner_approval_required",
+      "hold_with_reason"
+    ],
+    "never_silently_drop": true
+  },
+  "ecosystem_archive": "KIT",
+  "status": "routing_profile_candidate_not_yet_connected_to_factory",
+  "ownership_contract": {
+    "owns": [
+      "storage systems, databases, filesystems and object-storage architectures",
+      "digital preservation, archival systems, retention and research-data lifecycle",
+      "backup, restore, disaster recovery, replication and consistency",
+      "file/data integrity, corruption detection, durability and recovery validation"
+    ],
+    "does_not_own": [
+      "knowledge graph, ontology, taxonomy and semantic relationship modelling",
+      "literature discovery, evidence synthesis and assessment of research claims",
+      "scientific experiments, statistical research or prototype design outside storage",
+      "general software build/runtime automation and multimedia signal processing"
+    ],
+    "collaboration_rule": "Vault preserves and verifies data bytes and storage lifecycle. Relation Toolkit models the meaning and relationships of metadata and evidence. A checksum does not establish semantic truth, and a valid graph does not establish durable storage."
+  },
+  "shared_capabilities": [
+    "artifact_creation_and_packaging",
+    "sha256_integrity_manifest_generation",
+    "source_and_method_provenance",
+    "reproducible_quality_evidence"
+  ],
+  "routing_rules": {
+    "primary_owner_selection": "research_task_method_and_deliverable_not_academic_subject_name",
+    "subject_area_overlap": "intentional_when_each_repository_owns_a_different_research_method_or_deliverable",
+    "out_of_scope_action": [
+      "recommend_primary_specialist",
+      "split_cross_disciplinary_task",
+      "retain_handoff_status_until_accepted"
+    ],
+    "execution_boundary": "each_repository_executes_only_its_own_repository_scoped_work; no_shared_compute_or_cross_repository_source_execution",
+    "artifact_production": "shared_capability_not_a_primary_research_specialty",
+    "factory_integration_status": "not_connected_or_runtime_verified",
+    "kit_integration_status": "not_connected_or_runtime_verified"
+  }
+}

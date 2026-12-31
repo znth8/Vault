@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0",
+  "repository": "znth8/Vault",
+  "visibility": "public",
+  "mandate": "Research and validate bounded local storage, snapshot, file-integrity, versioning, and recovery techniques using public or synthetic data.",
+  "service_modes": [
+    "native",
+    "universal"
+  ],
+  "universal_scope": "Bounded file digest, directory inventory, safe snapshot packaging, archive verification, and isolated restore checks for compatible public/synthetic inputs.",
+  "execution_scope": "repository_local",
+  "external_intake_enabled": false,
+  "capabilities": [
+    {
+      "id": "storage.file.digest",
+      "description": "Calculate SHA-256 and size for one regular file contained within the local workspace.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "local_workspace_file"
+      ],
+      "outputs": [
+        "file_digest_record"
+      ],
+      "execution": [
+        "local_cli"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    },
+    {
+      "id": "storage.directory.inventory",
+      "description": "Create a bounded, deterministic inventory of regular files within a local directory.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "local_workspace_directory"
+      ],
+      "outputs": [
+        "file_inventory_with_digests"
+      ],
+      "execution": [
+        "local_cli"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    },
+    {
+      "id": "storage.snapshot.synthetic_roundtrip",
+      "description": "Test a bounded synthetic snapshot/restore roundtrip in memory and compare source and restored SHA-256.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "public_or_synthetic_file_up_to_1mb"
+      ],
+      "outputs": [
+        "roundtrip_integrity_report"
+      ],
+      "execution": [
+        "local_cli"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    },
+    {
+      "id": "storage.snapshot.build",
+      "description": "Package a bounded public/synthetic directory into a snapshot archive and sidecar manifest with per-file digests.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "public_or_synthetic_directory"
+      ],
+      "outputs": [
+        "snapshot_archive",
+        "snapshot_manifest"
+      ],
+      "execution": [
+        "local_cli",
+        "github_actions"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    },
+    {
+      "id": "storage.snapshot.verify",
+      "description": "Verify snapshot archive contents against a sidecar manifest and file-level SHA-256 records.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "snapshot_archive",
+        "snapshot_manifest"
+      ],
+      "outputs": [
+        "verification_report"
+      ],
+      "execution": [
+        "local_cli",
+        "github_actions"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    },
+    {
+      "id": "storage.snapshot.restore",
+      "description": "Restore a verified snapshot into a new destination while rejecting unsafe paths, symlinks, credential patterns, and overwrites.",
+      "status": "implemented",
+      "service_modes": [
+        "native",
+        "universal"
+      ],
+      "inputs": [
+        "verified_snapshot_archive",
+        "new_destination"
+      ],
+      "outputs": [
+        "restored_directory",
+        "restore_report"
+      ],
+      "execution": [
+        "local_cli",
+        "github_actions"
+      ],
+      "evidence": [
+        "vault_research/engine.py",
+        "tests/test_vault_engine.py"
+      ]
+    }
+  ],
+  "security": {
+    "private_source_access": false,
+    "credentials_required": false,
+    "remote_dispatch": false,
+    "cross_repository_access": false,
+    "shared_compute": false,
+    "paid_compute": false,
+    "overwrite_existing_files": false
+  },
+  "limitations": [
+    "Snapshot tests use bounded public/synthetic data and do not establish production backup readiness.",
+    "No credential storage, external archive transfer, private data intake, or cross-repository dispatch is enabled."
+  ]
+}
