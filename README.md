@@ -53,3 +53,8 @@ The local engine, offline tests, and example task are implemented. External arch
 ## Storage experiment
 
 `snapshot_roundtrip` creates and restores a bounded synthetic file in memory, comparing SHA-256. Run `python -m zenith_engine.engine --task examples/snapshot-roundtrip.json`. This is not a production backup or external transfer.
+
+
+## Public capability manifest
+
+See [capability.json](capability.json) for declared local capabilities, evidence status, supported input/output classes, and the repository-local execution boundary. External task intake and cross-repository dispatch are not enabled.
