@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -29,6 +30,7 @@ MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_ARCHIVE_BYTES = MAX_TOTAL_BYTES + 8 * 1024 * 1024
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
+DATA_CLASSIFICATIONS = {"public", "synthetic"}
 
 
 class VaultError(ValueError):
@@ -71,8 +73,11 @@ def _safe_name(name: str) -> str:
         or re.match(r"^[A-Za-z]:", name)
     ):
         raise VaultError("unsafe_snapshot_path")
+    raw_parts = name.split("/")
+    if any(part in ("", ".", "..") for part in raw_parts):
+        raise VaultError("unsafe_snapshot_path")
     path = PurePosixPath(name)
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+    if path.is_absolute():
         raise VaultError("unsafe_snapshot_path")
     # Keep archives portable and prevent Windows drive/alternate-stream/device paths.
     reserved_devices = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -89,6 +94,15 @@ def _safe_name(name: str) -> str:
     if DENIED_NAMES.search(normalized):
         raise VaultError("restricted_snapshot_path")
     return normalized
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise VaultError("duplicate_json_key:" + key)
+        result[key] = value
+    return result
 
 
 def _check_bytes(name: str, data: bytes) -> None:
@@ -124,10 +138,18 @@ def _iter_source_files(root: Path):
             yield safe, path
 
 
-def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_id: str) -> dict:
-    """Create a bounded compressed snapshot and sidecar without overwriting."""
+def build_snapshot(
+    source_root: str | Path,
+    output_dir: str | Path,
+    *,
+    snapshot_id: str,
+    data_classification: str = "synthetic",
+) -> dict:
+    """Create a bounded public/synthetic snapshot without overwriting."""
     if not isinstance(snapshot_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", snapshot_id):
         raise VaultError("snapshot_id_invalid")
+    if not isinstance(data_classification, str) or data_classification not in DATA_CLASSIFICATIONS:
+        raise VaultError("snapshot_data_classification_invalid")
     root = Path(source_root)
     output = Path(output_dir)
     if output.exists() or output.is_symlink():
@@ -150,7 +172,7 @@ def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_
         total += info.st_size
         if total > MAX_TOTAL_BYTES:
             raise VaultError("snapshot_total_size_limit")
-        sources.append((name, path, info.st_size))
+        sources.append((name, path, info))
         if len(sources) > MAX_FILES:
             raise VaultError("snapshot_file_count_limit")
     if not sources:
@@ -162,13 +184,29 @@ def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_
     temporary_archive = output / (snapshot_id + ".zip.tmp")
     try:
         with ZipFile(temporary_archive, "x", compression=ZIP_DEFLATED, compresslevel=9) as archive:
-            for name, path, expected_size in sources:
-                # Bound the read even if a file grows after the preflight stat.
-                with path.open("rb") as stream:
+            for name, path, expected_info in sources:
+                # Refuse symlink-following and bind the read to the preflight inode.
+                flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                if hasattr(os, "O_NOFOLLOW"):
+                    flags |= os.O_NOFOLLOW
+                try:
+                    descriptor = os.open(path, flags)
+                except OSError as exc:
+                    raise VaultError("snapshot_source_changed_or_symlinked") from exc
+                with os.fdopen(descriptor, "rb") as stream:
+                    opened_info = os.fstat(stream.fileno())
+                    identity = (opened_info.st_dev, opened_info.st_ino, opened_info.st_size, opened_info.st_mtime_ns)
+                    expected_identity = (expected_info.st_dev, expected_info.st_ino, expected_info.st_size, expected_info.st_mtime_ns)
+                    if not stat.S_ISREG(opened_info.st_mode) or identity != expected_identity:
+                        raise VaultError("snapshot_source_changed_during_pack")
                     data = stream.read(MAX_FILE_BYTES + 1)
                     if len(data) > MAX_FILE_BYTES or stream.read(1):
                         raise VaultError("snapshot_file_size_limit")
-                if len(data) != expected_size:
+                    after_info = os.fstat(stream.fileno())
+                    after_identity = (after_info.st_dev, after_info.st_ino, after_info.st_size, after_info.st_mtime_ns)
+                    if after_identity != expected_identity:
+                        raise VaultError("snapshot_source_changed_during_pack")
+                if len(data) != expected_info.st_size:
                     raise VaultError("snapshot_source_changed_during_pack")
                 _check_bytes(name, data)
                 info = ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
@@ -180,6 +218,7 @@ def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_
             manifest = {
                 "schema_version": "1.0",
                 "snapshot_id": snapshot_id,
+                "data_classification": data_classification,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "file_count": len(entries),
                 "total_bytes": sum(item["bytes"] for item in entries),
@@ -197,6 +236,7 @@ def build_snapshot(source_root: str | Path, output_dir: str | Path, *, snapshot_
         sidecar = {
             "schema_version": "1.0",
             "snapshot_id": snapshot_id,
+            "data_classification": data_classification,
             "archive": archive_path.name,
             "archive_sha256": archive_digest,
             "manifest_sha256": _digest(manifest_bytes),
@@ -225,7 +265,7 @@ def verify_snapshot(archive_path: str | Path, sidecar_path: str | Path) -> dict:
             raise VaultError("snapshot_archive_size_or_type_invalid")
         if sidecar_file.is_symlink() or not sidecar_file.is_file() or sidecar_file.stat().st_size > MAX_MANIFEST_BYTES:
             raise VaultError("snapshot_sidecar_size_or_type_invalid")
-        sidecar = json.loads(sidecar_file.read_text(encoding="utf-8"))
+        sidecar = json.loads(sidecar_file.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise VaultError("snapshot_metadata_unreadable") from exc
     if not isinstance(sidecar, dict) or sidecar.get("schema_version") != "1.0":
@@ -265,11 +305,19 @@ def verify_snapshot(archive_path: str | Path, sidecar_path: str | Path) -> dict:
         if _digest(manifest_bytes) != sidecar["manifest_sha256"]:
             raise VaultError("manifest_digest_mismatch")
         try:
-            manifest = json.loads(manifest_bytes.decode("utf-8"))
+            manifest = json.loads(manifest_bytes.decode("utf-8"), object_pairs_hook=_unique_object)
         except (UnicodeError, json.JSONDecodeError) as exc:
             raise VaultError("snapshot_manifest_unreadable") from exc
         if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0":
             raise VaultError("snapshot_manifest_schema_invalid")
+        sidecar_classification = sidecar.get("data_classification")
+        manifest_classification = manifest.get("data_classification")
+        if (
+            not isinstance(sidecar_classification, str)
+            or sidecar_classification not in DATA_CLASSIFICATIONS
+            or manifest_classification != sidecar_classification
+        ):
+            raise VaultError("snapshot_data_classification_mismatch")
         if manifest.get("snapshot_id") != sidecar.get("snapshot_id"):
             raise VaultError("snapshot_id_mismatch")
         records = manifest.get("files")

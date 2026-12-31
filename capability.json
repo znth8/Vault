@@ -7,7 +7,7 @@
     "native",
     "universal"
   ],
-  "universal_scope": "Bounded file digest, directory inventory, safe snapshot packaging, archive verification, and isolated restore checks for compatible public/synthetic inputs.",
+  "universal_scope": "Bounded file digest, directory inventory, explicit public/synthetic snapshot packaging, archive verification, and isolated restore checks for compatible public/synthetic inputs.",
   "execution_scope": "repository_local",
   "external_intake_enabled": false,
   "capabilities": [
@@ -79,7 +79,7 @@
     },
     {
       "id": "storage.snapshot.build",
-      "description": "Package a bounded public/synthetic directory into a snapshot archive and sidecar manifest with per-file digests.",
+      "description": "Package a bounded explicitly classified public/synthetic directory into a snapshot archive and sidecar manifest with per-file digests.",
       "status": "implemented",
       "service_modes": [
         "native",
@@ -103,7 +103,7 @@
     },
     {
       "id": "storage.snapshot.verify",
-      "description": "Verify snapshot archive contents against a sidecar manifest and file-level SHA-256 records.",
+      "description": "Verify snapshot archive contents, matching public/synthetic classification metadata, and sidecar/embedded JSON manifests with file-level SHA-256 records.",
       "status": "implemented",
       "service_modes": [
         "native",
@@ -127,7 +127,7 @@
     },
     {
       "id": "storage.snapshot.restore",
-      "description": "Restore a verified snapshot into a new destination while rejecting unsafe paths, symlinks, credential patterns, and overwrites.",
+      "description": "Restore a verified public/synthetic snapshot into a new destination while rejecting unsafe paths, symlinks, credential patterns, duplicate JSON keys, and overwrites.",
       "status": "implemented",
       "service_modes": [
         "native",
@@ -162,6 +162,7 @@
   },
   "limitations": [
     "Snapshot tests use bounded public/synthetic data and do not establish production backup readiness.",
-    "No credential storage, external archive transfer, private data intake, or cross-repository dispatch is enabled."
+    "No credential storage, external archive transfer, private data intake, or cross-repository dispatch is enabled.",
+    "Snapshot classification is metadata and does not independently establish the user's data rights or legal basis."
   ]
 }

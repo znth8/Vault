@@ -1,8 +1,10 @@
 import json
+import os
 import tempfile
 from pathlib import Path
 import unittest
 from unittest import mock
+import zipfile
 
 from vault_research.engine import VaultError, build_snapshot, restore_snapshot, verify_snapshot
 
@@ -17,10 +19,16 @@ class VaultResearchTests(unittest.TestCase):
             nested = source / "data"
             nested.mkdir()
             (nested / "observations.json").write_text('{"n": 3}\n', encoding="utf-8")
-            result = build_snapshot(source, base / "package", snapshot_id="test-snapshot")
+            result = build_snapshot(source, base / "package", snapshot_id="test-snapshot", data_classification="synthetic")
             verified = verify_snapshot(result["archive_path"], result["manifest_path"])
             self.assertTrue(verified["verified"])
             self.assertEqual(verified["file_count"], 2)
+            self.assertEqual(result["data_classification"], "synthetic")
+            with zipfile.ZipFile(result["archive_path"]) as archive:
+                embedded = json.loads(archive.read("SNAPSHOT_MANIFEST.json"))
+            sidecar = json.loads(Path(result["manifest_path"]).read_text())
+            self.assertEqual(embedded["data_classification"], "synthetic")
+            self.assertEqual(sidecar["data_classification"], "synthetic")
             restored = restore_snapshot(result["archive_path"], result["manifest_path"], base / "restored")
             self.assertTrue(restored["restored"])
             self.assertEqual((base / "restored" / "notes.txt").read_text(), "research notes\n")
@@ -62,10 +70,42 @@ class VaultResearchTests(unittest.TestCase):
             with self.assertRaises(VaultError):
                 verify_snapshot(result["archive_path"], result["manifest_path"])
 
-    def test_path_traversal_is_rejected(self):
+    def test_path_traversal_and_noncanonical_paths_are_rejected(self):
         from vault_research.engine import _safe_name
-        with self.assertRaises(VaultError):
-            _safe_name("../outside.txt")
+        for name in ("../outside.txt", "folder//file.txt", "folder/./file.txt"):
+            with self.subTest(name=name), self.assertRaises(VaultError):
+                _safe_name(name)
+
+    def test_invalid_snapshot_classification_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            with self.assertRaisesRegex(VaultError, "snapshot_data_classification_invalid"):
+                build_snapshot(source, base / "package", snapshot_id="invalid-class", data_classification="private")
+            self.assertFalse((base / "package").exists())
+
+    def test_source_swapped_for_symlink_during_pack_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            item = source / "notes.txt"
+            item.write_text("original")
+            target = base / "outside.txt"
+            target.write_text("outside")
+            real_open = os.open
+
+            def replace_then_open(path, flags, *args, **kwargs):
+                if Path(path) == item and not item.is_symlink():
+                    item.unlink()
+                    item.symlink_to(target)
+                return real_open(path, flags, *args, **kwargs)
+
+            with mock.patch("vault_research.engine.os.open", side_effect=replace_then_open):
+                with self.assertRaisesRegex(VaultError, "snapshot_source_changed_or_symlinked"):
+                    build_snapshot(source, base / "package", snapshot_id="race-symlink")
 
     def test_oversized_source_is_rejected_before_output_creation(self):
         from vault_research.engine import MAX_FILE_BYTES
@@ -91,6 +131,7 @@ class VaultResearchTests(unittest.TestCase):
             manifest = {
                 "schema_version": "1.0",
                 "snapshot_id": "malicious",
+                "data_classification": "synthetic",
                 "file_count": 1,
                 "total_bytes": MAX_FILE_BYTES + 1,
                 "files": [{
@@ -106,6 +147,7 @@ class VaultResearchTests(unittest.TestCase):
             sidecar = {
                 "schema_version": "1.0",
                 "snapshot_id": "malicious",
+                "data_classification": "synthetic",
                 "archive": output.name,
                 "archive_sha256": sha256(output.read_bytes()).hexdigest(),
                 "manifest_sha256": sha256(manifest_bytes).hexdigest(),
@@ -192,6 +234,7 @@ class VaultResearchTests(unittest.TestCase):
             manifest_bytes = json.dumps({
                 "schema_version": "1.0",
                 "snapshot_id": "unsafe",
+                "data_classification": "synthetic",
                 "file_count": 1,
                 "total_bytes": 4,
                 "files": [{
@@ -207,6 +250,7 @@ class VaultResearchTests(unittest.TestCase):
             sidecar_path.write_text(json.dumps({
                 "schema_version": "1.0",
                 "snapshot_id": "unsafe",
+                "data_classification": "synthetic",
                 "archive": archive_path.name,
                 "archive_sha256": sha256(archive_path.read_bytes()).hexdigest(),
                 "manifest_sha256": sha256(manifest_bytes).hexdigest(),
@@ -214,6 +258,57 @@ class VaultResearchTests(unittest.TestCase):
                 "total_bytes": 4,
             }), encoding="utf-8")
             with self.assertRaisesRegex(VaultError, "unsafe_snapshot_path"):
+                verify_snapshot(archive_path, sidecar_path)
+
+    def test_sidecar_and_embedded_classification_must_match(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="classification")
+            sidecar = json.loads(Path(result["manifest_path"]).read_text())
+            sidecar["data_classification"] = "public"
+            Path(result["manifest_path"]).write_text(json.dumps(sidecar), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "snapshot_data_classification_mismatch"):
+                verify_snapshot(result["archive_path"], result["manifest_path"])
+
+    def test_duplicate_json_keys_in_sidecar_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="duplicate-sidecar")
+            Path(result["manifest_path"]).write_text('{"schema_version":"1.0","schema_version":"1.0"}', encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "duplicate_json_key"):
+                verify_snapshot(result["archive_path"], result["manifest_path"])
+
+    def test_duplicate_json_keys_in_embedded_manifest_are_rejected(self):
+        from hashlib import sha256
+        from zipfile import ZIP_DEFLATED, ZipFile
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="duplicate-embedded")
+            archive_path = Path(result["archive_path"])
+            sidecar_path = Path(result["manifest_path"])
+            sidecar = json.loads(sidecar_path.read_text())
+            with ZipFile(archive_path, "r") as original:
+                payloads = {info.filename: original.read(info.filename) for info in original.infolist() if info.filename != "SNAPSHOT_MANIFEST.json"}
+            duplicate_manifest = b'{"schema_version":"1.0","schema_version":"1.0","snapshot_id":"duplicate-embedded"}'
+            rebuilt = base / "rebuilt.zip"
+            with ZipFile(rebuilt, "w", compression=ZIP_DEFLATED) as archive:
+                for name, payload in payloads.items():
+                    archive.writestr(name, payload)
+                archive.writestr("SNAPSHOT_MANIFEST.json", duplicate_manifest)
+            archive_path.write_bytes(rebuilt.read_bytes())
+            sidecar["archive_sha256"] = sha256(archive_path.read_bytes()).hexdigest()
+            sidecar["manifest_sha256"] = sha256(duplicate_manifest).hexdigest()
+            sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "duplicate_json_key"):
                 verify_snapshot(archive_path, sidecar_path)
 
 
