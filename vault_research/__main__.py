@@ -15,6 +15,7 @@ def main() -> int:
     pack.add_argument("source", type=Path)
     pack.add_argument("--output", required=True, type=Path)
     pack.add_argument("--snapshot-id", required=True)
+    pack.add_argument("--data-classification", choices=("public", "synthetic"), default="synthetic")
     verify = sub.add_parser("verify")
     verify.add_argument("archive", type=Path)
     verify.add_argument("manifest", type=Path)
@@ -25,7 +26,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "pack":
-            result = build_snapshot(args.source, args.output, snapshot_id=args.snapshot_id)
+            result = build_snapshot(args.source, args.output, snapshot_id=args.snapshot_id, data_classification=args.data_classification)
         elif args.command == "verify":
             result = verify_snapshot(args.archive, args.manifest)
         else:
