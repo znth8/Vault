@@ -1,8 +1,10 @@
 import json
+import os
 import tempfile
 from pathlib import Path
 import unittest
 from unittest import mock
+import zipfile
 
 from vault_research.engine import VaultError, build_snapshot, restore_snapshot, verify_snapshot
 
@@ -68,10 +70,42 @@ class VaultResearchTests(unittest.TestCase):
             with self.assertRaises(VaultError):
                 verify_snapshot(result["archive_path"], result["manifest_path"])
 
-    def test_path_traversal_is_rejected(self):
+    def test_path_traversal_and_noncanonical_paths_are_rejected(self):
         from vault_research.engine import _safe_name
-        with self.assertRaises(VaultError):
-            _safe_name("../outside.txt")
+        for name in ("../outside.txt", "folder//file.txt", "folder/./file.txt"):
+            with self.subTest(name=name), self.assertRaises(VaultError):
+                _safe_name(name)
+
+    def test_invalid_snapshot_classification_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            with self.assertRaisesRegex(VaultError, "snapshot_data_classification_invalid"):
+                build_snapshot(source, base / "package", snapshot_id="invalid-class", data_classification="private")
+            self.assertFalse((base / "package").exists())
+
+    def test_source_swapped_for_symlink_during_pack_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            item = source / "notes.txt"
+            item.write_text("original")
+            target = base / "outside.txt"
+            target.write_text("outside")
+            real_open = os.open
+
+            def replace_then_open(path, flags, *args, **kwargs):
+                if Path(path) == item and not item.is_symlink():
+                    item.unlink()
+                    item.symlink_to(target)
+                return real_open(path, flags, *args, **kwargs)
+
+            with mock.patch("vault_research.engine.os.open", side_effect=replace_then_open):
+                with self.assertRaisesRegex(VaultError, "snapshot_source_changed_or_symlinked"):
+                    build_snapshot(source, base / "package", snapshot_id="race-symlink")
 
     def test_oversized_source_is_rejected_before_output_creation(self):
         from vault_research.engine import MAX_FILE_BYTES
