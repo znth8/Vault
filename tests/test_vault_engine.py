@@ -131,6 +131,7 @@ class VaultResearchTests(unittest.TestCase):
             manifest = {
                 "schema_version": "1.0",
                 "snapshot_id": "malicious",
+                "data_classification": "synthetic",
                 "file_count": 1,
                 "total_bytes": MAX_FILE_BYTES + 1,
                 "files": [{
@@ -146,6 +147,7 @@ class VaultResearchTests(unittest.TestCase):
             sidecar = {
                 "schema_version": "1.0",
                 "snapshot_id": "malicious",
+                "data_classification": "synthetic",
                 "archive": output.name,
                 "archive_sha256": sha256(output.read_bytes()).hexdigest(),
                 "manifest_sha256": sha256(manifest_bytes).hexdigest(),
@@ -232,6 +234,7 @@ class VaultResearchTests(unittest.TestCase):
             manifest_bytes = json.dumps({
                 "schema_version": "1.0",
                 "snapshot_id": "unsafe",
+                "data_classification": "synthetic",
                 "file_count": 1,
                 "total_bytes": 4,
                 "files": [{
@@ -247,6 +250,7 @@ class VaultResearchTests(unittest.TestCase):
             sidecar_path.write_text(json.dumps({
                 "schema_version": "1.0",
                 "snapshot_id": "unsafe",
+                "data_classification": "synthetic",
                 "archive": archive_path.name,
                 "archive_sha256": sha256(archive_path.read_bytes()).hexdigest(),
                 "manifest_sha256": sha256(manifest_bytes).hexdigest(),
@@ -255,6 +259,30 @@ class VaultResearchTests(unittest.TestCase):
             }), encoding="utf-8")
             with self.assertRaisesRegex(VaultError, "unsafe_snapshot_path"):
                 verify_snapshot(archive_path, sidecar_path)
+
+    def test_sidecar_and_embedded_classification_must_match(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="classification")
+            sidecar = json.loads(Path(result["manifest_path"]).read_text())
+            sidecar["data_classification"] = "public"
+            Path(result["manifest_path"]).write_text(json.dumps(sidecar), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "snapshot_data_classification_mismatch"):
+                verify_snapshot(result["archive_path"], result["manifest_path"])
+
+    def test_duplicate_json_keys_in_sidecar_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="duplicate-sidecar")
+            Path(result["manifest_path"]).write_text('{"schema_version":"1.0","schema_version":"1.0"}', encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "duplicate_json_key"):
+                verify_snapshot(result["archive_path"], result["manifest_path"])
 
 
 if __name__ == "__main__":
