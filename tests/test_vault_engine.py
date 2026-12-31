@@ -284,6 +284,33 @@ class VaultResearchTests(unittest.TestCase):
             with self.assertRaisesRegex(VaultError, "duplicate_json_key"):
                 verify_snapshot(result["archive_path"], result["manifest_path"])
 
+    def test_duplicate_json_keys_in_embedded_manifest_are_rejected(self):
+        from hashlib import sha256
+        from zipfile import ZIP_DEFLATED, ZipFile
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "source"
+            source.mkdir()
+            (source / "notes.txt").write_text("synthetic")
+            result = build_snapshot(source, base / "package", snapshot_id="duplicate-embedded")
+            archive_path = Path(result["archive_path"])
+            sidecar_path = Path(result["manifest_path"])
+            sidecar = json.loads(sidecar_path.read_text())
+            with ZipFile(archive_path, "r") as original:
+                payloads = {info.filename: original.read(info.filename) for info in original.infolist() if info.filename != "SNAPSHOT_MANIFEST.json"}
+            duplicate_manifest = b'{"schema_version":"1.0","schema_version":"1.0","snapshot_id":"duplicate-embedded"}'
+            rebuilt = base / "rebuilt.zip"
+            with ZipFile(rebuilt, "w", compression=ZIP_DEFLATED) as archive:
+                for name, payload in payloads.items():
+                    archive.writestr(name, payload)
+                archive.writestr("SNAPSHOT_MANIFEST.json", duplicate_manifest)
+            archive_path.write_bytes(rebuilt.read_bytes())
+            sidecar["archive_sha256"] = sha256(archive_path.read_bytes()).hexdigest()
+            sidecar["manifest_sha256"] = sha256(duplicate_manifest).hexdigest()
+            sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+            with self.assertRaisesRegex(VaultError, "duplicate_json_key"):
+                verify_snapshot(archive_path, sidecar_path)
+
 
 if __name__ == "__main__":
     unittest.main()
