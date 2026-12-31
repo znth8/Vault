@@ -4,6 +4,7 @@ on:
     paths:
       - "vault_research/**"
       - "tests/**"
+      - "capability.json"
       - ".github/workflows/research-engine-ci.yml"
   push:
     branches: [main]
