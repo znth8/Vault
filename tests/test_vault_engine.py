@@ -17,10 +17,16 @@ class VaultResearchTests(unittest.TestCase):
             nested = source / "data"
             nested.mkdir()
             (nested / "observations.json").write_text('{"n": 3}\n', encoding="utf-8")
-            result = build_snapshot(source, base / "package", snapshot_id="test-snapshot")
+            result = build_snapshot(source, base / "package", snapshot_id="test-snapshot", data_classification="synthetic")
             verified = verify_snapshot(result["archive_path"], result["manifest_path"])
             self.assertTrue(verified["verified"])
             self.assertEqual(verified["file_count"], 2)
+            self.assertEqual(result["data_classification"], "synthetic")
+            with zipfile.ZipFile(result["archive_path"]) as archive:
+                embedded = json.loads(archive.read("SNAPSHOT_MANIFEST.json"))
+            sidecar = json.loads(Path(result["manifest_path"]).read_text())
+            self.assertEqual(embedded["data_classification"], "synthetic")
+            self.assertEqual(sidecar["data_classification"], "synthetic")
             restored = restore_snapshot(result["archive_path"], result["manifest_path"], base / "restored")
             self.assertTrue(restored["restored"])
             self.assertEqual((base / "restored" / "notes.txt").read_text(), "research notes\n")
