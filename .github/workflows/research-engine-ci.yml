@@ -28,7 +28,7 @@ jobs:
       - name: Run Vault tests
         run: python -m unittest discover -s tests -v
       - name: Build synthetic snapshot package
-        run: python -m vault_research pack examples/sample-vault-source --output dist/vault-snapshot --snapshot-id vault-synthetic-demo
+        run: python -m vault_research pack examples/sample-vault-source --output dist/vault-snapshot --snapshot-id vault-synthetic-demo --data-classification synthetic
       - name: Verify snapshot and restore drill
         run: |
           python -m vault_research verify dist/vault-snapshot/vault-synthetic-demo.zip dist/vault-snapshot/vault-synthetic-demo.manifest.json
