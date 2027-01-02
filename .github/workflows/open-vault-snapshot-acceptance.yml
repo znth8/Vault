@@ -1,0 +1,49 @@
+name: OPEN Vault Snapshot Operational Acceptance
+
+on:
+  push:
+    branches:
+      - open-auto-continue/vault-snapshot-e2e-20270102
+    paths:
+      - ".github/workflows/open-vault-snapshot-acceptance.yml"
+      - "scripts/open-vault-snapshot-acceptance.py"
+      - "vault_research/**"
+      - "examples/sample-vault-source/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-vault-snapshot-acceptance
+  cancel-in-progress: false
+
+jobs:
+  snapshot-pack-verify-restore:
+    name: Vault synthetic snapshot pack verify restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Vault source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Vault regression tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run actual Vault CLI pack verify restore acceptance
+        run: python scripts/open-vault-snapshot-acceptance.py
+
+      - name: Upload verified snapshot and evidence to this workflow run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: open-vault-snapshot-operational-acceptance
+          path: dist/open-vault-snapshot-acceptance/**
+          if-no-files-found: error
+          retention-days: 7
